@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Sparkles, Heart, ArrowRight, Edit3, X, Check, MapPin, Calendar, Flame } from 'lucide-react';
+import React, { useState } from 'react';
+import { Sparkles, Heart, ArrowRight, MapPin, Calendar, Flame } from 'lucide-react';
 import { ROMANTIC_DATA } from '../data/romanticContent';
 import { romanticAudio } from '../utils/romanticAudio';
 import confetti from 'canvas-confetti';
@@ -10,10 +10,8 @@ interface Page09LastSurpriseProps {
 
 export const Page09LastSurprise: React.FC<Page09LastSurpriseProps> = ({ onContinue }) => {
   const [isExpanding, setIsExpanding] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
-  // Proposal details editable in localStorage
-  const [proposalData, setProposalData] = useState(() => {
+  const [proposalData] = useState(() => {
     const saved = localStorage.getItem('miann_proposal_data_v2');
     if (saved) {
       try {
@@ -24,18 +22,6 @@ export const Page09LastSurprise: React.FC<Page09LastSurpriseProps> = ({ onContin
     }
     return ROMANTIC_DATA.proposalScene;
   });
-
-  const [editForm, setEditForm] = useState(proposalData);
-
-  useEffect(() => {
-    localStorage.setItem('miann_proposal_data_v2', JSON.stringify(proposalData));
-  }, [proposalData]);
-
-  const handleSaveProposal = () => {
-    setProposalData(editForm);
-    setIsEditModalOpen(false);
-    romanticAudio.playChime();
-  };
 
   const handleTriggerFinal = () => {
     setIsExpanding(true);
@@ -101,17 +87,6 @@ export const Page09LastSurprise: React.FC<Page09LastSurpriseProps> = ({ onContin
               <Sparkles className="w-4 h-4 text-[#D4AF37]" />
               {proposalData.badge}
             </span>
-            <button
-              onClick={() => {
-                setEditForm(proposalData);
-                setIsEditModalOpen(true);
-              }}
-              className="text-stone-400 hover:text-[#D4AF37] text-xs flex items-center gap-1 transition-colors cursor-pointer"
-              title="Personalize proposal vows and details"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>Personalize Vow</span>
-            </button>
           </div>
 
           <h3 className="text-2xl sm:text-3xl font-serif font-bold text-white mb-3 text-center sm:text-left">
@@ -213,91 +188,6 @@ export const Page09LastSurprise: React.FC<Page09LastSurpriseProps> = ({ onContin
         </button>
       </div>
 
-      {/* Edit Proposal Details Modal */}
-      {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="relative w-full max-w-lg bg-[#17080C] border-2 border-[#D4AF37]/50 rounded-3xl p-6 sm:p-8 shadow-2xl text-left">
-            <button
-              onClick={() => setIsEditModalOpen(false)}
-              className="absolute top-4 right-4 p-2 text-stone-400 hover:text-white rounded-full bg-black/40 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h4 className="text-2xl font-serif font-bold text-white mb-4">
-              Personalize Proposal Vow
-            </h4>
-
-            <div className="space-y-4 text-xs">
-              <div>
-                <label className="block text-stone-300 font-medium mb-1">Proposal Lead Vow</label>
-                <textarea
-                  rows={3}
-                  value={editForm.leadVow}
-                  onChange={e => setEditForm({ ...editForm, leadVow: e.target.value })}
-                  className="w-full bg-black/50 border border-stone-700 rounded-xl px-3 py-2 text-white outline-none focus:border-[#D4AF37]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-stone-300 font-medium mb-1">The Proposal Question</label>
-                <input
-                  type="text"
-                  value={editForm.theQuestion}
-                  onChange={e => setEditForm({ ...editForm, theQuestion: e.target.value })}
-                  className="w-full bg-black/50 border border-stone-700 rounded-xl px-3 py-2 text-white outline-none focus:border-[#D4AF37]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-stone-300 font-medium mb-1">Special Location</label>
-                  <input
-                    type="text"
-                    value={editForm.editableLocation}
-                    onChange={e => setEditForm({ ...editForm, editableLocation: e.target.value })}
-                    className="w-full bg-black/50 border border-stone-700 rounded-xl px-3 py-2 text-white outline-none focus:border-[#D4AF37]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-stone-300 font-medium mb-1">Time / Setting</label>
-                  <input
-                    type="text"
-                    value={editForm.editableSeason}
-                    onChange={e => setEditForm({ ...editForm, editableSeason: e.target.value })}
-                    className="w-full bg-black/50 border border-stone-700 rounded-xl px-3 py-2 text-white outline-none focus:border-[#D4AF37]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-stone-300 font-medium mb-1">Promise / Ring Symbolism Note</label>
-                <input
-                  type="text"
-                  value={editForm.ringSymbolism}
-                  onChange={e => setEditForm({ ...editForm, ringSymbolism: e.target.value })}
-                  className="w-full bg-black/50 border border-stone-700 rounded-xl px-3 py-2 text-white outline-none focus:border-[#D4AF37]"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 mt-6">
-              <button
-                onClick={() => setIsEditModalOpen(false)}
-                className="px-4 py-2 text-xs text-stone-400 hover:text-white cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveProposal}
-                className="px-5 py-2.5 text-xs font-semibold text-white bg-gradient-to-r from-[#C8102E] to-[#FF3155] rounded-xl shadow hover:opacity-95 cursor-pointer"
-              >
-                Save Changes
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 };

@@ -224,6 +224,59 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         </div>
       </header>
 
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-[60] lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="absolute inset-0 h-full w-full bg-black/75 backdrop-blur-sm"
+            aria-label="Close navigation menu"
+          />
+          <aside className="absolute right-0 top-0 flex h-full w-[min(88vw,22rem)] flex-col overflow-y-auto border-l border-[#C8102E]/40 bg-[#120509] shadow-2xl">
+            <div className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between border-b border-[#C8102E]/25 bg-[#120509] px-5">
+              <span className="font-serif italic text-rose-100">For My Miann ♡</span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-xl border border-white/10 bg-black/40 p-2 text-stone-300 hover:text-white"
+                aria-label="Close menu"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-6 px-4 py-5">
+              <div className="grid grid-cols-2 gap-2">
+                <button onClick={() => { onOpenQuiz(); setMobileMenuOpen(false); }} className="rounded-xl border border-[#FF3155]/40 bg-[#21080E] p-3 text-sm text-rose-100">
+                  <Laugh className="mr-2 inline h-4 w-4 text-[#FF3155]" />Love Quiz
+                </button>
+                <button onClick={() => { onOpenSmileCatcher(); setMobileMenuOpen(false); }} className="rounded-xl border border-[#D4AF37]/40 bg-[#21080E] p-3 text-sm text-amber-100">
+                  <Smile className="mr-2 inline h-4 w-4 text-[#D4AF37]" />Smile Sensor
+                </button>
+              </div>
+
+              {categories.map((category) => (
+                <section key={category.id} className="space-y-2">
+                  <h2 className="px-1 font-serif text-xs font-bold uppercase tracking-widest text-[#D4AF37]">{category.label}</h2>
+                  <div className="space-y-1">
+                    {category.items.map((item) => (
+                      <button
+                        key={item.page}
+                        onClick={() => { onNavigate(item.page); setMobileMenuOpen(false); }}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm ${currentPage === item.page ? 'border-l-2 border-[#FF3155] bg-[#C8102E]/20 text-rose-200' : 'text-stone-300 hover:bg-white/5 hover:text-white'}`}
+                      >
+                        <span>{item.label}</span>
+                        {currentPage === item.page && <Heart className="h-3.5 w-3.5 fill-[#FF3155] text-[#FF3155]" />}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </aside>
+        </div>
+      )}
+
     </>
   );
 };
