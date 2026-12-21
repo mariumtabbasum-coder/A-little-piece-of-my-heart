@@ -17,11 +17,11 @@ class RomanticAudioEngine {
   private analyser: AnalyserNode | null = null;
   private gainNode: GainNode | null = null;
   private listeners: Set<() => void> = new Set();
-  public songTitle = "Tum Se Hi";
+  public songTitle = "Golden Hour with You";
   public artist = "Mohit Chauhan · Jab We Met";
   public customAudioUrl: string | null = null;
   public currentTime = 0;
-  public duration = 323; // 5:23 (Tum Se Hi length)
+  public duration = 240;
 
   private timeTracker: number | null = null;
 
@@ -177,8 +177,8 @@ class RomanticAudioEngine {
   }
 
   /**
-   * Warm romantic acoustic / piano / strings synthesizer chords & melodies
-   * Chord progression: D - A - Bm - G (classic romantic Bollywood/Urdu ballad structure)
+   * Original, sunlit romantic synth melody with warm chords and a soft bell lead.
+   * Chord progression: G - D - Em - C.
    */
   private startSynth() {
     if (this.isSynthesizing) return;
@@ -187,11 +187,10 @@ class RomanticAudioEngine {
     this.notify();
 
     const scale = [
-      // D major / B minor romantic pentatonic & diatonic notes
-      { chord: [146.83, 220.00, 293.66, 369.99], melody: [587.33, 739.99, 880.00, 739.99] }, // D chord (D3, A3, D4, F#4)
-      { chord: [110.00, 220.00, 277.18, 329.63], melody: [659.25, 554.37, 659.25, 880.00] }, // A chord (A2, A3, C#4, E4)
-      { chord: [123.47, 185.00, 246.94, 293.66], melody: [739.99, 880.00, 987.77, 739.99] }, // Bm chord (B2, F#3, B3, D4)
-      { chord: [98.00, 196.00, 246.94, 293.66], melody: [587.33, 493.88, 587.33, 659.25] }  // G chord (G2, G3, B3, D4)
+      { chord: [98.00, 196.00, 246.94, 293.66], melody: [587.33, 739.99, 783.99, 739.99] }, // G major
+      { chord: [146.83, 220.00, 293.66, 369.99], melody: [659.25, 587.33, 493.88, 587.33] }, // D major
+      { chord: [164.81, 196.00, 246.94, 329.63], melody: [659.25, 783.99, 880.00, 783.99] }, // E minor
+      { chord: [130.81, 196.00, 261.63, 329.63], melody: [739.99, 659.25, 587.33, 523.25] }, // C major
     ];
 
     // Trigger step immediately

@@ -1,13 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Volume2, VolumeX, Menu, X, Heart, Laugh, Smile, ChevronDown } from 'lucide-react';
 import { romanticAudio } from '../utils/romanticAudio';
-
-interface YouTubePlayer { playVideo: () => void; pauseVideo: () => void; destroy: () => void }
-interface YouTubeApi {
-  Player: new (element: HTMLElement, options: { videoId: string; playerVars: { autoplay: number; playsinline: number }; events: { onReady: (event: { target: YouTubePlayer }) => void; onStateChange: (event: { data: number }) => void } }) => YouTubePlayer;
-  PlayerState: { PLAYING: number };
-}
-declare global { interface Window { YT?: YouTubeApi; onYouTubeIframeAPIReady?: () => void } }
 
 interface TopNavbarProps {
   currentPage: number;
@@ -29,43 +22,15 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [heartClickCount, setHeartClickCount] = useState(0);
-  const [youtubePlaying, setYoutubePlaying] = useState(false);
-  const [playerVisible, setPlayerVisible] = useState(false);
-  const playerRef = useRef<YouTubePlayer | null>(null);
-  const playerElementRef = useRef<HTMLDivElement | null>(null);
-  const pendingPlayRef = useRef(false);
 
   const handleToggleMusic = () => {
-    setPlayerVisible(true);
-    if (playerRef.current) {
-      if (youtubePlaying) playerRef.current.pauseVideo();
-      else playerRef.current.playVideo();
-      return;
-    }
-    pendingPlayRef.current = true;
-    const initialize = () => {
-      if (!window.YT || !playerElementRef.current || playerRef.current) return;
-      playerRef.current = new window.YT.Player(playerElementRef.current, {
-        // Replace this placeholder with the YouTube video ID for “Alfaaz”.
-        videoId: 'LjqYjvcB6U4',
-        playerVars: { autoplay: 1, playsinline: 1 },
-        events: {
-          onReady: ({ target }) => { if (pendingPlayRef.current) target.playVideo(); },
-          onStateChange: ({ data }) => { if (window.YT) setYoutubePlaying(data === window.YT.PlayerState.PLAYING); },
-        },
-      });
-    };
-    if (window.YT) { initialize(); return; }
-    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
-      const script = document.createElement('script');
-      script.src = 'https://www.youtube.com/iframe_api';
-      script.async = true;
-      document.head.appendChild(script);
-    }
-    window.onYouTubeIframeAPIReady = initialize;
+    romanticAudio.togglePlay();
   };
 
-  useEffect(() => () => playerRef.current?.destroy(), []);
+  useEffect(() => romanticAudio.subscribe(() => {
+    setIsPlaying(romanticAudio.isPlaying);
+    setSongTitle(romanticAudio.songTitle);
+  }), []);
 
   // Secret Heart Easter Egg tracker: 5 clicks unlocks secret whisper
   const handleHeartClick = () => {
@@ -233,16 +198,16 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             <button
               onClick={handleToggleMusic}
               className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-xs font-medium rounded-xl transition-all border cursor-pointer ${
-                youtubePlaying
+                isPlaying
                   ? 'bg-[#C8102E]/25 border-[#FF3155] text-white shadow-[0_0_15px_rgba(255,49,85,0.35)]'
                   : 'bg-stone-900 border-stone-800 text-stone-300 hover:text-white'
               }`}
-              aria-label={youtubePlaying ? 'Pause Alfaaz' : 'Play Alfaaz'}
+              aria-label={isPlaying ? 'Pause Music' : 'Play Music'}
             >
-              {youtubePlaying ? (
-                <><Volume2 className="w-4 h-4 text-[#FF3155] animate-pulse shrink-0" /><span className="hidden sm:inline whitespace-nowrap">Pause Alfaaz</span></>
+              {isPlaying ? (
+                <><Volume2 className="w-4 h-4 text-[#FF3155] animate-pulse shrink-0" /><span className="hidden sm:inline whitespace-nowrap max-w-[105px] truncate">{songTitle} ♫</span></>
               ) : (
-                <><VolumeX className="w-4 h-4 text-stone-400 shrink-0" /><span className="hidden sm:inline whitespace-nowrap">Play Alfaaz</span></>
+                <><VolumeX className="w-4 h-4 text-stone-400 shrink-0" /><span className="hidden sm:inline whitespace-nowrap">Play Music ♫</span></>
               )}
             </button>
 
@@ -259,15 +224,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         </div>
       </header>
 
-      {playerVisible && (
-        <div className="fixed bottom-4 right-4 z-[60] w-[min(320px,calc(100vw-2rem))] rounded-2xl border border-[#D4AF37]/40 bg-[#120509] p-2 shadow-2xl">
-          <div className="mb-2 flex items-center justify-between px-1 text-xs text-rose-100">
-            <span>Alfaaz · Hamza Malik &amp; Zain Zohaib</span>
-            <span className="text-stone-400">YouTube player</span>
-          </div>
-          <div ref={playerElementRef} className="aspect-video w-full overflow-hidden rounded-lg" />
-        </div>
-      )}
     </>
   );
 };
