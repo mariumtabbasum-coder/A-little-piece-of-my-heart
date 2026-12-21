@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Volume2, VolumeX, Menu, X, Heart, Laugh, Smile, ChevronDown } from 'lucide-react';
 import { romanticAudio } from '../utils/romanticAudio';
 
@@ -24,17 +24,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const [heartClickCount, setHeartClickCount] = useState(0);
   const [youtubePlaying, setYoutubePlaying] = useState(false);
 
-  useEffect(() => {
-    const unsub = romanticAudio.subscribe(() => {
-      setIsPlaying(romanticAudio.isPlaying);
-      setSongTitle(romanticAudio.songTitle);
-    });
-    return unsub;
-  }, []);
-
   const handleToggleMusic = () => {
-    if (romanticAudio.isPlaying) romanticAudio.pause();
-    setYoutubePlaying((playing) => !playing);
+    window.open('https://www.youtube.com/watch?v=zO0y9LR9kpE', '_blank', 'noopener,noreferrer');
   };
 
   // Secret Heart Easter Egg tracker: 5 clicks unlocks secret whisper
@@ -203,23 +194,13 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             <button
               onClick={handleToggleMusic}
               className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-xs font-medium rounded-xl transition-all border cursor-pointer ${
-                isPlaying
+                false
                   ? 'bg-[#C8102E]/25 border-[#FF3155] text-white shadow-[0_0_15px_rgba(255,49,85,0.35)]'
                   : 'bg-stone-900 border-stone-800 text-stone-300 hover:text-white'
               }`}
-              aria-label={youtubePlaying ? 'Pause Music' : 'Play Alfaaz'}
+              aria-label="Play Alfaaz on YouTube"
             >
-              {youtubePlaying ? (
-                <>
-                  <Volume2 className="w-4 h-4 text-[#FF3155] animate-pulse shrink-0" />
-                  <span className="hidden sm:inline whitespace-nowrap max-w-[105px] truncate">Alfaaz ♫</span>
-                </>
-              ) : (
-                <>
-                  <VolumeX className="w-4 h-4 text-stone-400 shrink-0" />
-                  <span className="hidden sm:inline whitespace-nowrap">Play Alfaaz ♫</span>
-                </>
-              )}
+              <><VolumeX className="w-4 h-4 text-stone-400 shrink-0" /><span className="hidden sm:inline whitespace-nowrap">Play Alfaaz ♫</span></>
             </button>
 
             {/* Right-Side Hamburger Menu Toggle (Mobile & Tablet) */}
@@ -235,116 +216,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         </div>
       </header>
 
-      {youtubePlaying && (
-        <div className="fixed bottom-4 right-4 z-[60] w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-[#120509] shadow-2xl">
-          <div className="flex items-center justify-between px-3 py-2 text-sm text-rose-100"><span>Alfaaz · Hamza Malik &amp; Zain Zohaib</span><button onClick={handleToggleMusic} aria-label="Pause Alfaaz" className="px-2 text-stone-300 hover:text-white">Pause</button></div>
-          <iframe title="Alfaaz by Hamza Malik and Zain Zohaib" className="aspect-video w-full" src="https://www.youtube.com/embed/zO0y9LR9kpE?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
-        </div>
-      )}
-
-      {/* Right-Side Slide-Out Drawer Menu for Mobile & Tablet */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex justify-end">
-          {/* Dark Blur Backdrop */}
-          <div
-            onClick={() => setMobileMenuOpen(false)}
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm animate-fadeIn"
-          />
-
-          {/* Right-Anchored Drawer Panel */}
-          <aside className="relative z-10 w-[85vw] max-w-xs h-full bg-[#120509] border-l border-[#C8102E]/40 shadow-[-15px_0_45px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden">
-            {/* Drawer Header */}
-            <div className="flex items-center justify-between px-5 h-16 border-b border-[#C8102E]/25 shrink-0">
-              <span className="font-serif italic font-semibold text-base text-rose-100">
-                ♡ For My Miann ♡
-              </span>
-              <button
-                onClick={() => setMobileMenuOpen(false)}
-                className="p-2 rounded-xl bg-black/40 text-stone-300 hover:text-white border border-white/10 cursor-pointer"
-                aria-label="Close menu"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Drawer Scrollable Body */}
-            <div className="flex-1 overflow-y-auto px-4 py-5 space-y-5">
-              {/* Music Card Inside Drawer */}
-              <div className="p-3.5 rounded-2xl bg-[#1C080E] border border-[#D4AF37]/30 space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#D4AF37] font-serif font-semibold truncate pr-2">
-                    Alfaaz · Hamza Malik &amp; Zain Zohaib
-                  </span>
-                  <span className="text-[10px] text-rose-300 shrink-0">
-                    {youtubePlaying ? 'Playing ♫' : 'Paused'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleToggleMusic}
-                    className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-[#C8102E] to-[#FF3155] text-white text-xs font-serif font-semibold cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    {youtubePlaying ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                    <span>{youtubePlaying ? 'Pause Music' : 'Play Alfaaz ♫'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Quick Action Buttons */}
-              <div className="grid grid-cols-2 gap-2 pb-3 border-b border-stone-800">
-                <button
-                  onClick={() => {
-                    onOpenQuiz();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-[#21080E] border border-[#FF3155]/40 text-xs text-rose-100 font-serif font-medium cursor-pointer"
-                >
-                  <Laugh className="w-4 h-4 text-[#FF3155]" />
-                  <span>Love Quiz 😂</span>
-                </button>
-                <button
-                  onClick={() => {
-                    onOpenSmileCatcher();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-[#21080E] border border-[#D4AF37]/40 text-xs text-amber-200 font-serif font-medium cursor-pointer"
-                >
-                  <Smile className="w-4 h-4 text-[#D4AF37]" />
-                  <span>Smile Sensor 😊</span>
-                </button>
-              </div>
-
-              {/* Categories List */}
-              {categories.map((cat) => (
-                <div key={cat.id} className="space-y-1.5">
-                  <div className="text-[11px] font-serif font-bold uppercase tracking-wider text-[#D4AF37] px-1">
-                    {cat.label}
-                  </div>
-                  <div className="space-y-1">
-                    {cat.items.map((item) => (
-                      <button
-                        key={item.page}
-                        onClick={() => {
-                          onNavigate(item.page);
-                          setMobileMenuOpen(false);
-                        }}
-                        className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium transition-colors flex items-center justify-between cursor-pointer ${
-                          currentPage === item.page
-                            ? 'bg-[#C8102E]/25 text-[#FF3155] font-semibold border-l-2 border-[#FF3155]'
-                            : 'text-stone-300 hover:bg-white/5 hover:text-white'
-                        }`}
-                      >
-                        <span className="truncate">{item.label}</span>
-                        {currentPage === item.page && <Heart className="w-3.5 h-3.5 fill-[#FF3155] shrink-0" />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </aside>
-        </div>
-      )}
     </>
   );
 };
