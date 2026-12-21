@@ -1,0 +1,6 @@
+{
+  "name": "A Little Piece of My Heart — For Uzair",
+  "description": "A luxury, interactive romantic birthday surprise digital experience celebrating six years of love with Uzair.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

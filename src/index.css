@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-main: #090607;
+    --bg-secondary: #17080C;
+    --dark-wine: #21080E;
+    --crimson: #C8102E;
+    --neon-red: #FF3155;
+    --soft-blush: #FCE8E9;
+    --white: #FFFFFF;
+  }
+
+  html,
+  body {
+    font-family: 'Poppins', sans-serif;
+    background-color: #090607;
+    color: #FFFFFF;
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+}
+
+/* Custom font utilities */
+.font-handwriting {
+  font-family: 'Great Vibes', cursive;
+}
+
+.font-serif {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+.font-sans {
+  font-family: 'Poppins', sans-serif;
+}
+
+/* Glow effects & romantic lighting */
+.glow-red-sm {
+  box-shadow: 0 0 15px rgba(200, 16, 46, 0.35);
+}
+
+.glow-red-md {
+  box-shadow: 0 0 30px rgba(255, 49, 85, 0.45);
+}
+
+.glow-red-lg {
+  box-shadow: 0 0 60px rgba(255, 49, 85, 0.55), 0 0 25px rgba(200, 16, 46, 0.4);
+}
+
+.glow-gold-sm {
+  box-shadow: 0 0 15px rgba(212, 175, 55, 0.35);
+}
+
+.glow-text {
+  text-shadow: 0 0 20px rgba(255, 49, 85, 0.8), 0 0 40px rgba(200, 16, 46, 0.5);
+}
+
+.glow-text-subtle {
+  text-shadow: 0 0 12px rgba(255, 49, 85, 0.5);
+}
+
+.glow-text-gold {
+  text-shadow: 0 0 15px rgba(212, 175, 55, 0.6);
+}
+
+.text-gradient-crimson {
+  background: linear-gradient(135deg, #FCE8E9 0%, #FF3155 55%, #D4AF37 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Glassmorphism surfaces */
+.glass-panel {
+  background: rgba(23, 8, 12, 0.75);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 49, 85, 0.2);
+}
+
+.glass-panel-gold {
+  background: rgba(26, 12, 16, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
+
+.glass-panel-hover {
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-panel-hover:hover {
+  border-color: rgba(255, 49, 85, 0.55);
+  box-shadow: 0 15px 40px -10px rgba(200, 16, 46, 0.4);
+}
+
+/* Parchment and deckled paper styles */
+.paper-deckled {
+  background: linear-gradient(135deg, #FFF5F6 0%, #FCE8E9 50%, #F8DADE 100%);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 30px rgba(200, 16, 46, 0.25);
+  position: relative;
+}
+
+.gold-foil-border {
+  border: 1px solid transparent;
+  background-image: linear-gradient(rgba(23, 8, 12, 0.95), rgba(23, 8, 12, 0.95)), radial-gradient(circle at top left, #D4AF37, #FF3155, #9B111E);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+
+/* 3D perspective and card flips */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Heartbeat pulse animation */
+@keyframes heart-beat {
+  0%, 100% { transform: scale(1); }
+  14% { transform: scale(1.15); }
+  28% { transform: scale(1.03); }
+  42% { transform: scale(1.2); }
+  70% { transform: scale(1); }
+}
+
+.animate-heart-beat {
+  animation: heart-beat 1.8s ease-in-out infinite;
+}
+
+/* Turntable needle rotation */
+.needle-active {
+  transform: rotate(26deg);
+}
+.needle-inactive {
+  transform: rotate(0deg);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #090607;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #260910;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 49, 85, 0.25);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #C8102E;
+}
