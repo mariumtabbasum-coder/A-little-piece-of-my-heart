@@ -22,6 +22,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [heartClickCount, setHeartClickCount] = useState(0);
+  const [youtubePlaying, setYoutubePlaying] = useState(false);
 
   useEffect(() => {
     const unsub = romanticAudio.subscribe(() => {
@@ -32,7 +33,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   }, []);
 
   const handleToggleMusic = () => {
-    romanticAudio.togglePlay();
+    if (romanticAudio.isPlaying) romanticAudio.pause();
+    setYoutubePlaying((playing) => !playing);
   };
 
   // Secret Heart Easter Egg tracker: 5 clicks unlocks secret whisper
@@ -205,17 +207,17 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   ? 'bg-[#C8102E]/25 border-[#FF3155] text-white shadow-[0_0_15px_rgba(255,49,85,0.35)]'
                   : 'bg-stone-900 border-stone-800 text-stone-300 hover:text-white'
               }`}
-              aria-label={isPlaying ? 'Pause Music' : 'Play Music'}
+              aria-label={youtubePlaying ? 'Pause Music' : 'Play Alfaaz'}
             >
-              {isPlaying ? (
+              {youtubePlaying ? (
                 <>
                   <Volume2 className="w-4 h-4 text-[#FF3155] animate-pulse shrink-0" />
-                  <span className="hidden sm:inline whitespace-nowrap max-w-[105px] truncate">{songTitle} ♫</span>
+                  <span className="hidden sm:inline whitespace-nowrap max-w-[105px] truncate">Alfaaz ♫</span>
                 </>
               ) : (
                 <>
                   <VolumeX className="w-4 h-4 text-stone-400 shrink-0" />
-                  <span className="hidden sm:inline whitespace-nowrap">Play Music ♫</span>
+                  <span className="hidden sm:inline whitespace-nowrap">Play Alfaaz ♫</span>
                 </>
               )}
             </button>
@@ -232,6 +234,13 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           </div>
         </div>
       </header>
+
+      {youtubePlaying && (
+        <div className="fixed bottom-4 right-4 z-[60] w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-[#120509] shadow-2xl">
+          <div className="flex items-center justify-between px-3 py-2 text-sm text-rose-100"><span>Alfaaz · Hamza Malik &amp; Zain Zohaib</span><button onClick={handleToggleMusic} aria-label="Pause Alfaaz" className="px-2 text-stone-300 hover:text-white">Pause</button></div>
+          <iframe title="Alfaaz by Hamza Malik and Zain Zohaib" className="aspect-video w-full" src="https://www.youtube.com/embed/zO0y9LR9kpE?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+        </div>
+      )}
 
       {/* Right-Side Slide-Out Drawer Menu for Mobile & Tablet */}
       {mobileMenuOpen && (
@@ -264,10 +273,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               <div className="p-3.5 rounded-2xl bg-[#1C080E] border border-[#D4AF37]/30 space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[#D4AF37] font-serif font-semibold truncate pr-2">
-                    {songTitle} · Mohit Chauhan
+                    Alfaaz · Hamza Malik &amp; Zain Zohaib
                   </span>
                   <span className="text-[10px] text-rose-300 shrink-0">
-                    {isPlaying ? 'Playing ♫' : 'Paused'}
+                    {youtubePlaying ? 'Playing ♫' : 'Paused'}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -275,8 +284,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                     onClick={handleToggleMusic}
                     className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-[#C8102E] to-[#FF3155] text-white text-xs font-serif font-semibold cursor-pointer flex items-center justify-center gap-1.5"
                   >
-                    {isPlaying ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                    <span>{isPlaying ? 'Pause Music' : 'Play Song ♫'}</span>
+                    {youtubePlaying ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                    <span>{youtubePlaying ? 'Pause Music' : 'Play Alfaaz ♫'}</span>
                   </button>
                 </div>
               </div>
