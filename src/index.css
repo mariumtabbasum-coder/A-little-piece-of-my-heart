@@ -166,3 +166,22 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #C8102E;
 }
+
+/* Mobile-only GPU compositing & blur cap to prevent tap/scroll repaint spikes */
+@media (max-width: 767px) {
+  .glass-panel,
+  .glass-panel-gold,
+  .backdrop-blur-md,
+  .backdrop-blur-lg,
+  .backdrop-blur-xl,
+  .backdrop-blur-2xl {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}

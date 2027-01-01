@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import gsap from 'gsap';
 import confetti from 'canvas-confetti';
 import { Heart, X, Sparkles, Laugh, ShieldAlert, Award, ArrowRight, RotateCcw } from 'lucide-react';
@@ -21,7 +21,7 @@ export const LoveQuizModal: React.FC<LoveQuizModalProps> = ({ isOpen, onClose })
 
   // Dodger Test State
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
-  const [noButtonPos, setNoButtonPos] = useState({ x: 0, y: 0 });
+  const [noPos, setNoPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [noAttempts, setNoAttempts] = useState(0);
   const [q1Answered, setQ1Answered] = useState(false);
   const [q1SuccessMessage, setQ1SuccessMessage] = useState('');
@@ -30,8 +30,163 @@ export const LoveQuizModal: React.FC<LoveQuizModalProps> = ({ isOpen, onClose })
   const [q2Message, setQ2Message] = useState('');
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+  const q1QuestionRef = useRef<HTMLDivElement | null>(null);
+  const q1WarningRef = useRef<HTMLDivElement | null>(null);
   const noBtnRef = useRef<HTMLButtonElement | null>(null);
   const yesBtnRef = useRef<HTMLButtonElement | null>(null);
+  const noOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const prevNoLocalPosRef = useRef<{ left: number; top: number } | null>(null);
+  const lastDodgeTimeRef = useRef<number>(0);
+  const lastTouchTimeRef = useRef<number>(0);
+
+  const applyNoTransform = useCallback((x: number, y: number) => {
+    noOffsetRef.current = { x, y };
+    if (noBtnRef.current) {
+      noBtnRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    }
+    setNoPos((prev) => (prev.x === x && prev.y === y ? prev : { x, y }));
+  }, []);
+
+  const computeBoundedNoOffset = useCallback((preferMove: boolean, avoidLocalPos?: { left: number; top: number } | null) => {
+    const cardEl = modalRef.current;
+    const btnEl = noBtnRef.current;
+    if (!cardEl || !btnEl) return null;
+
+    const SAFE_PAD = 18;
+    const OBSTACLE_GAP = 10;
+
+    const cardRect = cardEl.getBoundingClientRect();
+    const scaleX = cardEl.offsetWidth > 0 ? cardRect.width / cardEl.offsetWidth : 1;
+    const scaleY = cardEl.offsetHeight > 0 ? cardRect.height / cardEl.offsetHeight : 1;
+    const borderLeft = cardEl.clientLeft || 0;
+    const borderTop = cardEl.clientTop || 0;
+    const cardW = cardEl.clientWidth;
+    const cardH = cardEl.clientHeight;
+
+    const btnW = btnEl.offsetWidth;
+    const btnH = btnEl.offsetHeight;
+    const btnRect = btnEl.getBoundingClientRect();
+
+    const curLeft = (btnRect.left - cardRect.left) / scaleX - borderLeft;
+    const curTop = (btnRect.top - cardRect.top) / scaleY - borderTop;
+    const baseLeft = curLeft - noOffsetRef.current.x;
+    const baseTop = curTop - noOffsetRef.current.y;
+
+    const toLocalRect = (el: HTMLElement, gap: number) => {
+      const r = el.getBoundingClientRect();
+      return {
+        left: (r.left - cardRect.left) / scaleX - borderLeft - gap,
+        top: (r.top - cardRect.top) / scaleY - borderTop - gap,
+        right: (r.right - cardRect.left) / scaleX - borderLeft + gap,
+        bottom: (r.bottom - cardRect.top) / scaleY - borderTop + gap,
+      };
+    };
+
+    let minTop = SAFE_PAD;
+    [tabsRef.current, q1QuestionRef.current, q1WarningRef.current].forEach((headerEl) => {
+      if (headerEl) {
+        const hr = toLocalRect(headerEl, 10);
+        minTop = Math.max(minTop, hr.bottom);
+      }
+    });
+
+    const minLeft = SAFE_PAD;
+    const maxLeft = Math.max(minLeft, cardW - btnW - SAFE_PAD);
+    const maxTop = Math.max(minTop, cardH - btnH - SAFE_PAD);
+
+    const obstacles = [closeBtnRef.current, tabsRef.current, q1QuestionRef.current, q1WarningRef.current, yesBtnRef.current]
+      .filter((el): el is HTMLElement => Boolean(el))
+      .map((el) => toLocalRect(el, OBSTACLE_GAP));
+
+    const getOverlapArea = (left: number, top: number) => {
+      const right = left + btnW;
+      const bottom = top + btnH;
+      let area = 0;
+      for (const ob of obstacles) {
+        const ox = Math.max(0, Math.min(right, ob.right) - Math.max(left, ob.left));
+        const oy = Math.max(0, Math.min(bottom, ob.bottom) - Math.max(top, ob.top));
+        area += ox * oy;
+      }
+      return area;
+    };
+
+    if (!preferMove) {
+      const clampedL = Math.min(maxLeft, Math.max(minLeft, curLeft));
+      const clampedT = Math.min(maxTop, Math.max(minTop, curTop));
+      if (
+        Math.abs(clampedL - curLeft) < 1 &&
+        Math.abs(clampedT - curTop) < 1 &&
+        getOverlapArea(clampedL, clampedT) === 0
+      ) {
+        return {
+          x: noOffsetRef.current.x,
+          y: noOffsetRef.current.y,
+        };
+      }
+    }
+
+    const spanX = maxLeft - minLeft;
+    const spanY = maxTop - minTop;
+    const refLeft = avoidLocalPos ? avoidLocalPos.left : curLeft;
+    const refTop = avoidLocalPos ? avoidLocalPos.top : curTop;
+    const shouldJump = preferMove || Boolean(avoidLocalPos);
+    const minJump = shouldJump ? Math.min(55, Math.hypot(spanX, spanY) * 0.42) : 0;
+
+    if (preferMove) {
+      prevNoLocalPosRef.current = { left: curLeft, top: curTop };
+    }
+
+    let bestCand = { left: Math.min(maxLeft, Math.max(minLeft, curLeft)), top: Math.min(maxTop, Math.max(minTop, curTop)) };
+    let bestScore = -Infinity;
+
+    const candidates: Array<{ left: number; top: number }> = [];
+    for (let i = 0; i < 40; i++) {
+      // Slightly favor interior & opposite horizontal side so button never camps in a corner
+      const rx = i % 4 === 0 ? 0.12 + Math.random() * 0.76 : Math.random();
+      const ry = i % 4 === 0 ? 0.12 + Math.random() * 0.76 : Math.random();
+      candidates.push({
+        left: minLeft + rx * spanX,
+        top: minTop + ry * spanY,
+      });
+    }
+    // Include deterministic anchor points along edges/center inside safe bounds
+    [0.08, 0.28, 0.5, 0.72, 0.92].forEach((fx) => {
+      [0.15, 0.5, 0.88].forEach((fy) => {
+        candidates.push({
+          left: minLeft + fx * spanX,
+          top: minTop + fy * spanY,
+        });
+      });
+    });
+
+    const midX = (minLeft + maxLeft) / 2;
+    const curOnRight = refLeft > midX;
+
+    for (const cand of candidates) {
+      const overlap = getOverlapArea(cand.left, cand.top);
+      const dist = Math.hypot(cand.left - refLeft, cand.top - refTop);
+      const oppositeBonus = shouldJump && spanX > 30 && ((curOnRight && cand.left < midX) || (!curOnRight && cand.left >= midX)) ? 22 : 0;
+      const jumpPenalty = shouldJump && dist < minJump ? (minJump - dist) * 6 : 0;
+      const cornerDist = Math.min(cand.left - minLeft, maxLeft - cand.left) + Math.min(cand.top - minTop, maxTop - cand.top);
+      const cornerBonus = Math.min(14, cornerDist * 0.2);
+
+      const score = -overlap * 100 - jumpPenalty + Math.min(dist, 140) * 0.35 + oppositeBonus + cornerBonus + Math.random() * 18;
+      if (score > bestScore) {
+        bestScore = score;
+        bestCand = cand;
+      }
+    }
+
+    const finalLeft = Math.min(maxLeft, Math.max(minLeft, bestCand.left));
+    const finalTop = Math.min(maxTop, Math.max(minTop, bestCand.top));
+
+    return {
+      x: Math.round(finalLeft - baseLeft),
+      y: Math.round(finalTop - baseTop),
+    };
+  }, []);
 
   const questions: QuizQuestion[] = ROMANTIC_DATA.quiz;
   const currentQ = questions[currentQuestionIndex];
@@ -43,7 +198,12 @@ export const LoveQuizModal: React.FC<LoveQuizModalProps> = ({ isOpen, onClose })
       setScore(0);
       setQuizFinished(false);
 
-      setNoButtonPos({ x: 0, y: 0 });
+      noOffsetRef.current = { x: 0, y: 0 };
+      prevNoLocalPosRef.current = null;
+      setNoPos({ x: 0, y: 0 });
+      if (noBtnRef.current) {
+        noBtnRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
+      }
       setNoAttempts(0);
       setQ1Answered(false);
       setQ1SuccessMessage('');
@@ -61,6 +221,42 @@ export const LoveQuizModal: React.FC<LoveQuizModalProps> = ({ isOpen, onClose })
       }
     }
   }, [isOpen]);
+
+  // Reset runaway transform when switching tabs or steps, and clamp dynamically on warning mount & resize
+  useEffect(() => {
+    noOffsetRef.current = { x: 0, y: 0 };
+    prevNoLocalPosRef.current = null;
+    setNoPos({ x: 0, y: 0 });
+    if (noBtnRef.current) {
+      noBtnRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
+    }
+  }, [activeTab, currentStep]);
+
+  useLayoutEffect(() => {
+    if (!isOpen || activeTab !== 'dodgerTest' || currentStep !== 1 || q1Answered) return;
+    if (noAttempts === 0 && noOffsetRef.current.x === 0 && noOffsetRef.current.y === 0) return;
+    const adjusted = computeBoundedNoOffset(false, prevNoLocalPosRef.current);
+    if (adjusted) {
+      applyNoTransform(adjusted.x, adjusted.y);
+    }
+  }, [q1FunnyWarning, noAttempts, isOpen, activeTab, currentStep, q1Answered, computeBoundedNoOffset, applyNoTransform]);
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'dodgerTest' || currentStep !== 1 || q1Answered) return;
+    const handleResize = () => {
+      if (noOffsetRef.current.x === 0 && noOffsetRef.current.y === 0) return;
+      const adjusted = computeBoundedNoOffset(false);
+      if (adjusted) {
+        applyNoTransform(adjusted.x, adjusted.y);
+      }
+    };
+    window.addEventListener('resize', handleResize, { passive: true });
+    window.addEventListener('orientationchange', handleResize, { passive: true });
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
+    };
+  }, [isOpen, activeTab, currentStep, q1Answered, computeBoundedNoOffset, applyNoTransform]);
 
   if (!isOpen) return null;
 
@@ -106,35 +302,47 @@ export const LoveQuizModal: React.FC<LoveQuizModalProps> = ({ isOpen, onClose })
     setQuizFinished(false);
   };
 
-  // Dodger Button Logic
+  // Dodger Button Logic (strictly inside modalRef with GPU translate3d)
   const triggerDodge = () => {
+    const now = performance.now();
+    if (now - lastDodgeTimeRef.current < 120) return;
+    lastDodgeTimeRef.current = now;
+
     const attempts = noAttempts + 1;
     setNoAttempts(attempts);
     romanticAudio.playWaxSealCrack();
 
-    const modalW = modalRef.current?.clientWidth || 320;
-    const rangeX = Math.max(40, Math.min(115, modalW * 0.25));
-    const rangeY = 50;
-    const newX = (Math.random() - 0.5) * rangeX * 2;
-    const newY = (Math.random() - 0.5) * rangeY * 2;
-
-    if (noBtnRef.current) {
-      gsap.to(noBtnRef.current, {
-        x: newX,
-        y: newY,
-        duration: 0.25,
-        ease: 'power2.out',
-      });
+    const nextOffset = computeBoundedNoOffset(true);
+    if (nextOffset) {
+      applyNoTransform(nextOffset.x, nextOffset.y);
     }
-    setNoButtonPos({ x: newX, y: newY });
 
     if (attempts >= 3) {
       setQ1FunnyWarning("Arrey Miann g! Yeh option toh hamari dunya mein allow hi nahi hai! 😂❤️");
     }
   };
 
+  const handleNoTouchStart = (e: React.TouchEvent) => {
+    e.stopPropagation();
+    lastTouchTimeRef.current = performance.now();
+    triggerDodge();
+  };
+
+  const handleNoMouseEnter = () => {
+    if (performance.now() - lastTouchTimeRef.current < 600) return;
+    triggerDodge();
+  };
+
+  const handleNoClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (performance.now() - lastTouchTimeRef.current < 600) return;
+    triggerDodge();
+  };
+
   const handleMouseMoveArea = (e: React.MouseEvent) => {
-    if (activeTab !== 'dodgerTest' || q1Answered || !noBtnRef.current) return;
+    if (performance.now() - lastTouchTimeRef.current < 600) return;
+    if (activeTab !== 'dodgerTest' || currentStep !== 1 || q1Answered || !noBtnRef.current) return;
     const btnRect = noBtnRef.current.getBoundingClientRect();
     const btnCenterX = btnRect.left + btnRect.width / 2;
     const btnCenterY = btnRect.top + btnRect.height / 2;
@@ -195,15 +403,16 @@ export const LoveQuizModal: React.FC<LoveQuizModalProps> = ({ isOpen, onClose })
         className="relative w-full max-w-xl p-6 sm:p-8 rounded-[32px] bg-[#17080C] border-2 border-[#D4AF37]/50 shadow-[0_0_60px_rgba(200,16,46,0.5)] text-center overflow-hidden my-auto"
       >
         <button
+          ref={closeBtnRef}
           onClick={onClose}
-          className="absolute top-4 right-4 p-2 text-stone-400 hover:text-white rounded-full bg-black/50 hover:bg-[#C8102E]/30 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 z-30 p-2 text-stone-400 hover:text-white rounded-full bg-black/50 hover:bg-[#C8102E]/30 transition-colors cursor-pointer touch-manipulation"
           aria-label="Close Quiz"
         >
-          <X className="w-5 h-5" />
+          <X className="w-5 h-5 pointer-events-none" />
         </button>
 
         {/* Tab Switcher */}
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-6 pr-6">
+        <div ref={tabsRef} className="flex flex-wrap items-center justify-center gap-2 mb-6 pr-6">
           <button
             onClick={() => setActiveTab('knowMe')}
             className={`px-4 py-2 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer border ${
@@ -349,7 +558,7 @@ export const LoveQuizModal: React.FC<LoveQuizModalProps> = ({ isOpen, onClose })
           <div>
             {currentStep === 1 && (
               <div className="space-y-6">
-                <div className="p-5 rounded-2xl bg-black/40 border border-white/5">
+                <div ref={q1QuestionRef} className="p-5 rounded-2xl bg-black/40 border border-white/5">
                   <span className="text-xs uppercase tracking-widest text-[#D4AF37] font-semibold font-serif">Sawaal 1</span>
                   <h4 className="text-xl sm:text-2xl font-serif font-bold text-white mt-1">
                     "Kya tum mujhse pyaar karte ho?"
@@ -357,7 +566,7 @@ export const LoveQuizModal: React.FC<LoveQuizModalProps> = ({ isOpen, onClose })
                 </div>
 
                 {q1FunnyWarning && (
-                  <div className="p-3.5 rounded-xl bg-[#260910] border border-[#FF3155] text-xs sm:text-sm text-rose-200 animate-bounce flex items-center justify-center gap-2 shadow-lg font-serif">
+                  <div ref={q1WarningRef} className="p-3.5 rounded-xl bg-[#260910] border border-[#FF3155] text-xs sm:text-sm text-rose-200 animate-bounce flex items-center justify-center gap-2 shadow-lg font-serif">
                     <ShieldAlert className="w-4 h-4 text-[#FF3155] shrink-0" />
                     <span>{q1FunnyWarning}</span>
                   </div>
@@ -368,11 +577,11 @@ export const LoveQuizModal: React.FC<LoveQuizModalProps> = ({ isOpen, onClose })
                     {q1SuccessMessage}
                   </div>
                 ) : (
-                  <div className="relative min-h-[140px] flex items-center justify-center gap-5 flex-wrap">
-                      <button
+                  <div className="relative min-h-[180px] sm:min-h-[140px] flex items-center justify-center gap-5 flex-wrap">
+                    <button
                       ref={yesBtnRef}
                       onClick={handleYesClick}
-                      className="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#C8102E] to-[#FF3155] text-white font-semibold shadow-[0_0_25px_rgba(255,49,85,0.4)] hover:scale-105 active:scale-95 transition-all flex items-center gap-2 cursor-pointer font-serif"
+                      className="relative z-20 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#C8102E] to-[#FF3155] text-white font-semibold shadow-[0_0_25px_rgba(255,49,85,0.4)] hover:scale-105 active:scale-95 transition-all flex items-center gap-2 cursor-pointer touch-manipulation font-serif"
                     >
                       <Heart className="w-5 h-5 fill-current" />
                       <span>YES, FOREVER! ❤️</span>
@@ -380,10 +589,16 @@ export const LoveQuizModal: React.FC<LoveQuizModalProps> = ({ isOpen, onClose })
 
                     <button
                       ref={noBtnRef}
-                      onMouseEnter={triggerDodge}
-                      onTouchStart={triggerDodge}
-                      onClick={triggerDodge}
-                      className="px-6 py-3.5 rounded-2xl bg-stone-800/90 hover:bg-stone-700 text-stone-300 font-medium border border-stone-600/50 select-none cursor-pointer font-serif"
+                      type="button"
+                      onMouseEnter={handleNoMouseEnter}
+                      onTouchStart={handleNoTouchStart}
+                      onClick={handleNoClick}
+                      style={{
+                        transform: `translate3d(${noPos.x}px, ${noPos.y}px, 0)`,
+                        transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                        willChange: 'transform',
+                      }}
+                      className="relative z-10 px-6 py-3.5 rounded-2xl bg-stone-800/90 hover:bg-stone-700 text-stone-300 font-medium border border-stone-600/50 select-none cursor-pointer touch-manipulation font-serif"
                     >
                       <span>NO 🙄</span>
                     </button>

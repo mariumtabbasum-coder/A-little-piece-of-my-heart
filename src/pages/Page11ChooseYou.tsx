@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import gsap from 'gsap';
 import confetti from 'canvas-confetti';
 import { Heart, Sparkles, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
@@ -12,14 +12,170 @@ interface Page11ChooseYouProps {
 export const Page11ChooseYou: React.FC<Page11ChooseYouProps> = ({ onContinue }) => {
   const [hasChosenYes, setHasChosenYes] = useState(false);
   const [dodgeAttempts, setDodgeAttempts] = useState(0);
+  const [dodgePos, setDodgePos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [funnyWarning, setFunnyWarning] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const questionRef = useRef<HTMLParagraphElement | null>(null);
+  const warningRef = useRef<HTMLDivElement | null>(null);
+  const hintRef = useRef<HTMLParagraphElement | null>(null);
   const dodgeBtnRef = useRef<HTMLButtonElement | null>(null);
   const yesBtnRef = useRef<HTMLButtonElement | null>(null);
   const celebrationRef = useRef<HTMLDivElement | null>(null);
+  const dodgeOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const prevDodgeLocalPosRef = useRef<{ left: number; top: number } | null>(null);
+  const lastDodgeTimeRef = useRef<number>(0);
+  const lastTouchTimeRef = useRef<number>(0);
 
   const { chooseYou } = ROMANTIC_DATA;
+
+  const applyDodgeTransform = useCallback((x: number, y: number) => {
+    dodgeOffsetRef.current = { x, y };
+    if (dodgeBtnRef.current) {
+      dodgeBtnRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    }
+    setDodgePos((prev) => (prev.x === x && prev.y === y ? prev : { x, y }));
+  }, []);
+
+  const computeBoundedDodgeOffset = useCallback((preferMove: boolean, avoidLocalPos?: { left: number; top: number } | null) => {
+    const cardEl = cardRef.current;
+    const btnEl = dodgeBtnRef.current;
+    if (!cardEl || !btnEl) return null;
+
+    const SAFE_PAD = 18;
+    const OBSTACLE_GAP = 10;
+
+    const cardRect = cardEl.getBoundingClientRect();
+    const scaleX = cardEl.offsetWidth > 0 ? cardRect.width / cardEl.offsetWidth : 1;
+    const scaleY = cardEl.offsetHeight > 0 ? cardRect.height / cardEl.offsetHeight : 1;
+    const borderLeft = cardEl.clientLeft || 0;
+    const borderTop = cardEl.clientTop || 0;
+    const cardW = cardEl.clientWidth;
+    const cardH = cardEl.clientHeight;
+
+    const btnW = btnEl.offsetWidth;
+    const btnH = btnEl.offsetHeight;
+    const btnRect = btnEl.getBoundingClientRect();
+
+    const curLeft = (btnRect.left - cardRect.left) / scaleX - borderLeft;
+    const curTop = (btnRect.top - cardRect.top) / scaleY - borderTop;
+    const baseLeft = curLeft - dodgeOffsetRef.current.x;
+    const baseTop = curTop - dodgeOffsetRef.current.y;
+
+    const toLocalRect = (el: HTMLElement, gap: number) => {
+      const r = el.getBoundingClientRect();
+      return {
+        left: (r.left - cardRect.left) / scaleX - borderLeft - gap,
+        top: (r.top - cardRect.top) / scaleY - borderTop - gap,
+        right: (r.right - cardRect.left) / scaleX - borderLeft + gap,
+        bottom: (r.bottom - cardRect.top) / scaleY - borderTop + gap,
+      };
+    };
+
+    let minTop = SAFE_PAD;
+    if (questionRef.current) {
+      minTop = Math.max(minTop, toLocalRect(questionRef.current, 10).bottom);
+    }
+
+    let maxBottom = cardH - SAFE_PAD;
+    if (hintRef.current) {
+      maxBottom = Math.min(maxBottom, toLocalRect(hintRef.current, 8).top);
+    }
+
+    const minLeft = SAFE_PAD;
+    const maxLeft = Math.max(minLeft, cardW - btnW - SAFE_PAD);
+    const maxTop = Math.max(minTop, maxBottom - btnH);
+
+    const obstacles = [questionRef.current, yesBtnRef.current, warningRef.current, hintRef.current]
+      .filter((el): el is HTMLElement => Boolean(el))
+      .map((el) => toLocalRect(el, OBSTACLE_GAP));
+
+    const getOverlapArea = (left: number, top: number) => {
+      const right = left + btnW;
+      const bottom = top + btnH;
+      let area = 0;
+      for (const ob of obstacles) {
+        const ox = Math.max(0, Math.min(right, ob.right) - Math.max(left, ob.left));
+        const oy = Math.max(0, Math.min(bottom, ob.bottom) - Math.max(top, ob.top));
+        area += ox * oy;
+      }
+      return area;
+    };
+
+    if (!preferMove) {
+      const clampedL = Math.min(maxLeft, Math.max(minLeft, curLeft));
+      const clampedT = Math.min(maxTop, Math.max(minTop, curTop));
+      if (
+        Math.abs(clampedL - curLeft) < 1 &&
+        Math.abs(clampedT - curTop) < 1 &&
+        getOverlapArea(clampedL, clampedT) === 0
+      ) {
+        return {
+          x: dodgeOffsetRef.current.x,
+          y: dodgeOffsetRef.current.y,
+        };
+      }
+    }
+
+    const spanX = maxLeft - minLeft;
+    const spanY = maxTop - minTop;
+    const refLeft = avoidLocalPos ? avoidLocalPos.left : curLeft;
+    const refTop = avoidLocalPos ? avoidLocalPos.top : curTop;
+    const shouldJump = preferMove || Boolean(avoidLocalPos);
+    const minJump = shouldJump ? Math.min(55, Math.hypot(spanX, spanY) * 0.42) : 0;
+
+    if (preferMove) {
+      prevDodgeLocalPosRef.current = { left: curLeft, top: curTop };
+    }
+
+    let bestCand = { left: Math.min(maxLeft, Math.max(minLeft, curLeft)), top: Math.min(maxTop, Math.max(minTop, curTop)) };
+    let bestScore = -Infinity;
+
+    const candidates: Array<{ left: number; top: number }> = [];
+    for (let i = 0; i < 40; i++) {
+      const rx = i % 4 === 0 ? 0.12 + Math.random() * 0.76 : Math.random();
+      const ry = i % 4 === 0 ? 0.12 + Math.random() * 0.76 : Math.random();
+      candidates.push({
+        left: minLeft + rx * spanX,
+        top: minTop + ry * spanY,
+      });
+    }
+    [0.08, 0.28, 0.5, 0.72, 0.92].forEach((fx) => {
+      [0.15, 0.5, 0.85].forEach((fy) => {
+        candidates.push({
+          left: minLeft + fx * spanX,
+          top: minTop + fy * spanY,
+        });
+      });
+    });
+
+    const midX = (minLeft + maxLeft) / 2;
+    const curOnRight = refLeft > midX;
+
+    for (const cand of candidates) {
+      const overlap = getOverlapArea(cand.left, cand.top);
+      const dist = Math.hypot(cand.left - refLeft, cand.top - refTop);
+      const oppositeBonus = shouldJump && spanX > 30 && ((curOnRight && cand.left < midX) || (!curOnRight && cand.left >= midX)) ? 22 : 0;
+      const jumpPenalty = shouldJump && dist < minJump ? (minJump - dist) * 6 : 0;
+      const cornerDist = Math.min(cand.left - minLeft, maxLeft - cand.left) + Math.min(cand.top - minTop, maxTop - cand.top);
+      const cornerBonus = Math.min(14, cornerDist * 0.2);
+
+      const score = -overlap * 100 - jumpPenalty + Math.min(dist, 150) * 0.35 + oppositeBonus + cornerBonus + Math.random() * 18;
+      if (score > bestScore) {
+        bestScore = score;
+        bestCand = cand;
+      }
+    }
+
+    const finalLeft = Math.min(maxLeft, Math.max(minLeft, bestCand.left));
+    const finalTop = Math.min(maxTop, Math.max(minTop, bestCand.top));
+
+    return {
+      x: Math.round(finalLeft - baseLeft),
+      y: Math.round(finalTop - baseTop),
+    };
+  }, []);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -27,13 +183,43 @@ export const Page11ChooseYou: React.FC<Page11ChooseYouProps> = ({ onContinue }) 
       gsap.fromTo(
         '.choose-element',
         { opacity: 0, y: 25 },
-        { opacity: 1, y: 0, duration: 0.7, stagger: 0.15, ease: 'power2.out' }
+        { opacity: 1, y: 0, duration: 0.7, stagger: 0.15, ease: 'power2.out', clearProps: 'transform' }
       );
     }, containerRef);
     return () => ctx.revert();
   }, []);
 
+  useLayoutEffect(() => {
+    if (hasChosenYes) return;
+    if (dodgeAttempts === 0 && dodgeOffsetRef.current.x === 0 && dodgeOffsetRef.current.y === 0) return;
+    const adjusted = computeBoundedDodgeOffset(false, prevDodgeLocalPosRef.current);
+    if (adjusted) {
+      applyDodgeTransform(adjusted.x, adjusted.y);
+    }
+  }, [funnyWarning, dodgeAttempts, hasChosenYes, computeBoundedDodgeOffset, applyDodgeTransform]);
+
+  useEffect(() => {
+    if (hasChosenYes) return;
+    const handleResize = () => {
+      if (dodgeOffsetRef.current.x === 0 && dodgeOffsetRef.current.y === 0) return;
+      const adjusted = computeBoundedDodgeOffset(false);
+      if (adjusted) {
+        applyDodgeTransform(adjusted.x, adjusted.y);
+      }
+    };
+    window.addEventListener('resize', handleResize, { passive: true });
+    window.addEventListener('orientationchange', handleResize, { passive: true });
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
+    };
+  }, [hasChosenYes, computeBoundedDodgeOffset, applyDodgeTransform]);
+
   const handleDodge = () => {
+    const now = performance.now();
+    if (now - lastDodgeTimeRef.current < 120) return;
+    lastDodgeTimeRef.current = now;
+
     const nextAttempts = dodgeAttempts + 1;
     setDodgeAttempts(nextAttempts);
     romanticAudio.playWaxSealCrack();
@@ -41,23 +227,32 @@ export const Page11ChooseYou: React.FC<Page11ChooseYouProps> = ({ onContinue }) 
     const msgIndex = (nextAttempts - 1) % chooseYou.funnyThinkMessages.length;
     setFunnyWarning(chooseYou.funnyThinkMessages[msgIndex]);
 
-    if (!dodgeBtnRef.current || !containerRef.current) return;
+    const nextOffset = computeBoundedDodgeOffset(true);
+    if (nextOffset) {
+      applyDodgeTransform(nextOffset.x, nextOffset.y);
+    }
+  };
 
-    const maxX = Math.max(30, Math.min(180, (window.innerWidth - 220) / 2));
-    const maxY = 55;
+  const handleDodgeTouchStart = (e: React.TouchEvent) => {
+    e.stopPropagation();
+    lastTouchTimeRef.current = performance.now();
+    handleDodge();
+  };
 
-    const targetX = (Math.random() * 2 - 1) * maxX;
-    const targetY = (Math.random() * 2 - 1) * maxY;
+  const handleDodgeMouseEnter = () => {
+    if (performance.now() - lastTouchTimeRef.current < 600) return;
+    handleDodge();
+  };
 
-    gsap.to(dodgeBtnRef.current, {
-      x: targetX,
-      y: targetY,
-      duration: 0.28,
-      ease: 'power3.out',
-    });
+  const handleDodgeClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (performance.now() - lastTouchTimeRef.current < 600) return;
+    handleDodge();
   };
 
   const handleMouseMoveArea = (e: React.MouseEvent) => {
+    if (performance.now() - lastTouchTimeRef.current < 600) return;
     if (hasChosenYes || !dodgeBtnRef.current) return;
 
     const rect = dodgeBtnRef.current.getBoundingClientRect();
@@ -140,13 +335,16 @@ export const Page11ChooseYou: React.FC<Page11ChooseYouProps> = ({ onContinue }) 
         </p>
 
         {/* Romantic Promise Question Card */}
-        <div className="choose-element relative p-8 sm:p-10 rounded-[28px] bg-gradient-to-b from-[#17080C] to-[#0D0407] border-2 border-[#D4AF37]/30 shadow-[0_0_50px_rgba(200,16,46,0.3)] mb-10 overflow-hidden">
-          <div className="absolute top-3 left-3 text-[#D4AF37]/40 text-sm font-serif select-none">✦</div>
-          <div className="absolute top-3 right-3 text-[#D4AF37]/40 text-sm font-serif select-none">✦</div>
-          <div className="absolute bottom-3 left-3 text-[#D4AF37]/40 text-sm font-serif select-none">✦</div>
-          <div className="absolute bottom-3 right-3 text-[#D4AF37]/40 text-sm font-serif select-none">✦</div>
+        <div
+          ref={cardRef}
+          className="choose-element relative p-8 sm:p-10 rounded-[28px] bg-gradient-to-b from-[#17080C] to-[#0D0407] border-2 border-[#D4AF37]/30 shadow-[0_0_50px_rgba(200,16,46,0.3)] mb-10 overflow-hidden"
+        >
+          <div className="absolute top-3 left-3 text-[#D4AF37]/40 text-sm font-serif select-none pointer-events-none">✦</div>
+          <div className="absolute top-3 right-3 text-[#D4AF37]/40 text-sm font-serif select-none pointer-events-none">✦</div>
+          <div className="absolute bottom-3 left-3 text-[#D4AF37]/40 text-sm font-serif select-none pointer-events-none">✦</div>
+          <div className="absolute bottom-3 right-3 text-[#D4AF37]/40 text-sm font-serif select-none pointer-events-none">✦</div>
 
-          <p className="text-xl sm:text-2xl font-serif text-white font-semibold mb-6">
+          <p ref={questionRef} className="text-xl sm:text-2xl font-serif text-white font-semibold mb-6">
             "{chooseYou.question}"
           </p>
 
@@ -158,7 +356,7 @@ export const Page11ChooseYou: React.FC<Page11ChooseYouProps> = ({ onContinue }) 
                 <button
                   ref={yesBtnRef}
                   onClick={handleYes}
-                  className="group relative px-8 py-4 rounded-2xl bg-gradient-to-r from-[#C8102E] via-[#FF3155] to-[#C8102E] text-white text-base sm:text-lg font-bold shadow-[0_0_30px_rgba(255,49,85,0.5)] hover:scale-105 active:scale-95 transition-all flex items-center gap-3 cursor-pointer font-serif"
+                  className="group relative z-20 px-8 py-4 rounded-2xl bg-gradient-to-r from-[#C8102E] via-[#FF3155] to-[#C8102E] text-white text-base sm:text-lg font-bold shadow-[0_0_30px_rgba(255,49,85,0.5)] hover:scale-105 active:scale-95 transition-all flex items-center gap-3 cursor-pointer touch-manipulation font-serif"
                 >
                   <Heart className="w-5 h-5 fill-white group-hover:scale-125 transition-transform" />
                   <span>{chooseYou.yesLabel}</span>
@@ -168,10 +366,16 @@ export const Page11ChooseYou: React.FC<Page11ChooseYouProps> = ({ onContinue }) 
                 {/* Dodging THINK Button */}
                 <button
                   ref={dodgeBtnRef}
-                  onMouseEnter={handleDodge}
-                  onTouchStart={handleDodge}
-                  onClick={handleDodge}
-                  className="px-6 py-3.5 rounded-2xl bg-stone-900/90 hover:bg-stone-800 text-stone-300 hover:text-white border border-stone-700/70 text-sm sm:text-base font-medium select-none shadow-md transition-colors cursor-pointer font-serif"
+                  type="button"
+                  onMouseEnter={handleDodgeMouseEnter}
+                  onTouchStart={handleDodgeTouchStart}
+                  onClick={handleDodgeClick}
+                  style={{
+                    transform: `translate3d(${dodgePos.x}px, ${dodgePos.y}px, 0)`,
+                    transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    willChange: 'transform',
+                  }}
+                  className="relative z-10 px-6 py-3.5 rounded-2xl bg-stone-900/90 hover:bg-stone-800 text-stone-300 hover:text-white border border-stone-700/70 text-sm sm:text-base font-medium select-none shadow-md transition-colors cursor-pointer touch-manipulation font-serif"
                 >
                   {chooseYou.thinkLabel}
                 </button>
@@ -179,13 +383,16 @@ export const Page11ChooseYou: React.FC<Page11ChooseYouProps> = ({ onContinue }) 
 
               {/* Funny Warning Message on Dodge attempts */}
               {funnyWarning && (
-                <div className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#21080E]/90 border border-[#FF3155]/60 text-xs sm:text-sm text-rose-200 font-medium animate-bounce shadow-lg max-w-md font-serif">
+                <div
+                  ref={warningRef}
+                  className="mt-12 sm:mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#21080E]/90 border border-[#FF3155]/60 text-xs sm:text-sm text-rose-200 font-medium animate-bounce shadow-lg max-w-md font-serif"
+                >
                   <AlertCircle className="w-4 h-4 text-[#FF3155] shrink-0" />
                   <span>{funnyWarning}</span>
                 </div>
               )}
 
-              <p className="text-xs text-stone-500 mt-4 italic font-serif">
+              <p ref={hintRef} className="text-xs text-stone-500 mt-4 italic font-serif">
                 (Dhyan se, Miann g: yahan sirf ek hi jawab allowed hai 😉)
               </p>
             </div>

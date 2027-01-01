@@ -38,15 +38,27 @@ export const FloatingParticles: React.FC = () => {
         mouseY = e.touches[0].clientY;
       }
     };
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('touchmove', handleTouchMove);
+    const handleTouchEnd = () => {
+      mouseX = -1000;
+      mouseY = -1000;
+    };
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
 
+    let isMobile = width < 768;
     const handleResize = () => {
       if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      // Avoid reallocating canvas buffer on minor mobile URL-bar height changes during scroll
+      if (nextW === width && Math.abs(nextH - height) < 120) return;
+      width = canvas.width = nextW;
+      height = canvas.height = nextH;
+      isMobile = width < 768;
     };
-    window.addEventListener('resize', handleResize);
+    window.addEventListener('resize', handleResize, { passive: true });
 
     const colors = ['#FF3155', '#C8102E', '#FCE8E9', '#FF6B8B', '#D4AF37'];
     const particlesCount = Math.min(38, Math.floor(width / 35));
@@ -103,13 +115,26 @@ export const FloatingParticles: React.FC = () => {
     const drawSparkle = (c: CanvasRenderingContext2D, x: number, y: number, size: number, alpha: number) => {
       c.save();
       c.translate(x, y);
-      c.globalAlpha = alpha;
-      c.fillStyle = '#FFFFFF';
-      c.shadowColor = '#FF3155';
-      c.shadowBlur = 8;
-      c.beginPath();
-      c.arc(0, 0, size * 0.18, 0, Math.PI * 2);
-      c.fill();
+      if (isMobile) {
+        c.globalAlpha = alpha * 0.25;
+        c.fillStyle = '#FF3155';
+        c.beginPath();
+        c.arc(0, 0, size * 0.42, 0, Math.PI * 2);
+        c.fill();
+        c.globalAlpha = alpha;
+        c.fillStyle = '#FFFFFF';
+        c.beginPath();
+        c.arc(0, 0, size * 0.18, 0, Math.PI * 2);
+        c.fill();
+      } else {
+        c.globalAlpha = alpha;
+        c.fillStyle = '#FFFFFF';
+        c.shadowColor = '#FF3155';
+        c.shadowBlur = 8;
+        c.beginPath();
+        c.arc(0, 0, size * 0.18, 0, Math.PI * 2);
+        c.fill();
+      }
       c.restore();
     };
 
@@ -157,13 +182,15 @@ export const FloatingParticles: React.FC = () => {
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('touchcancel', handleTouchEnd);
     };
   }, []);
 
   return (
     <canvas
       ref={canvasRef}
-      className="pointer-events-none fixed inset-0 z-10 opacity-70"
+      className="pointer-events-none fixed inset-0 w-full h-full z-10 opacity-70"
       aria-hidden="true"
     />
   );

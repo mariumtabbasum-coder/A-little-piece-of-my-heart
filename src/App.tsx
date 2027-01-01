@@ -49,15 +49,22 @@ export default function App() {
     'Our Photo Booth',
   ];
 
-  // Smooth GSAP page transition on page change
+  // Smooth GPU-composited GSAP page transition on page change (no heavy blur filter)
   useEffect(() => {
     if (!pageContainerRef.current) return;
 
     const ctx = gsap.context(() => {
       gsap.fromTo(
         pageContainerRef.current,
-        { opacity: 0, y: 16, filter: 'blur(3px)' },
-        { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.45, ease: 'power2.out' }
+        { opacity: 0, y: 12 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.3,
+          ease: 'power2.out',
+          force3D: true,
+          clearProps: 'transform',
+        }
       );
     }, pageContainerRef);
 
@@ -91,8 +98,14 @@ export default function App() {
 
   // Scroll to top whenever page changes
   const handleNavigate = (page: number) => {
+    if (page === currentPage) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   };
 
   return (

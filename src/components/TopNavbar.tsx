@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX, Menu, X, Heart, Laugh, Smile, ChevronDown } from 'lucide-react';
 import { romanticAudio } from '../utils/romanticAudio';
 
@@ -22,6 +22,56 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [heartClickCount, setHeartClickCount] = useState(0);
+  const lastMenuCloseRef = useRef<number>(0);
+
+  const handleCloseMobileMenu = (e?: React.SyntheticEvent) => {
+    if (e) {
+      e.stopPropagation();
+    }
+    lastMenuCloseRef.current = performance.now();
+    setMobileMenuOpen(false);
+  };
+
+  const handleToggleMobileMenu = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (performance.now() - lastMenuCloseRef.current < 380) {
+      return;
+    }
+    if (mobileMenuOpen) {
+      lastMenuCloseRef.current = performance.now();
+      setMobileMenuOpen(false);
+    } else {
+      setMobileMenuOpen(true);
+    }
+  };
+
+  const handleMobileNavigate = (page: number) => {
+    lastMenuCloseRef.current = performance.now();
+    setMobileMenuOpen(false);
+    requestAnimationFrame(() => {
+      onNavigate(page);
+    });
+  };
+
+  const handleMobileAction = (action: () => void) => {
+    lastMenuCloseRef.current = performance.now();
+    setMobileMenuOpen(false);
+    requestAnimationFrame(() => {
+      action();
+    });
+  };
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        lastMenuCloseRef.current = performance.now();
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
 
   const handleToggleMusic = () => {
     romanticAudio.togglePlay();
@@ -89,14 +139,25 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
   return (
     <>
-      <header className="fixed top-0 left-0 w-full z-50 border-b border-[#C8102E]/30 bg-[#090607]/92 backdrop-blur-md transition-all shadow-[0_4px_30px_rgba(0,0,0,0.85)]">
+      <header
+        onClickCapture={(e) => {
+          if (performance.now() - lastMenuCloseRef.current < 380) {
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        }}
+        className="fixed top-0 left-0 w-full z-50 border-b border-[#C8102E]/30 bg-[#090607]/92 backdrop-blur-md transition-colors shadow-[0_4px_30px_rgba(0,0,0,0.85)]"
+      >
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-[4.5rem] flex items-center justify-between gap-2 sm:gap-4">
           {/* Brand wordmark + Secret Heart Easter Egg button */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink">
             <button
               onClick={() => {
-                onNavigate(1);
-                setMobileMenuOpen(false);
+                if (mobileMenuOpen) {
+                  handleMobileNavigate(1);
+                } else {
+                  onNavigate(1);
+                }
               }}
               className="text-sm sm:text-lg lg:text-xl font-serif tracking-wide text-white hover:text-rose-200 transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer truncate"
             >
@@ -213,45 +274,61 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
             {/* Right-Side Hamburger Menu Toggle (Mobile & Tablet) */}
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 text-stone-200 hover:text-white rounded-xl bg-[#17080C] border border-[#FF3155]/35 hover:border-[#FF3155] cursor-pointer transition-colors"
+              type="button"
+              onClick={handleToggleMobileMenu}
+              className="lg:hidden p-2 text-stone-200 hover:text-white rounded-xl bg-[#17080C] border border-[#FF3155]/35 hover:border-[#FF3155] cursor-pointer transition-colors touch-manipulation select-none"
               aria-label="Toggle navigation menu"
               aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-5 h-5 text-[#FF3155]" /> : <Menu className="w-5 h-5" />}
+              {mobileMenuOpen ? <X className="w-5 h-5 text-[#FF3155] pointer-events-none" /> : <Menu className="w-5 h-5 pointer-events-none" />}
             </button>
           </div>
         </div>
       </header>
 
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-[60] lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            className="absolute inset-0 h-full w-full bg-black/75 backdrop-blur-sm"
+        <div className="fixed inset-0 z-[100] lg:hidden pointer-events-auto" style={{ zIndex: 100 }}>
+          <div
+            role="presentation"
+            onClick={handleCloseMobileMenu}
+            className="absolute inset-0 z-10 h-full w-full bg-black/80 cursor-pointer pointer-events-auto touch-manipulation"
             aria-label="Close navigation menu"
           />
-          <aside className="absolute right-0 top-0 flex h-full w-[min(88vw,22rem)] flex-col overflow-y-auto border-l border-[#C8102E]/40 bg-[#120509] shadow-2xl">
-            <div className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between border-b border-[#C8102E]/25 bg-[#120509] px-5">
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className="absolute right-0 top-0 z-20 flex h-full w-[min(88vw,22rem)] flex-col overflow-hidden border-l border-[#C8102E]/40 bg-[#120509] shadow-2xl pointer-events-auto"
+          >
+            <div className="relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-[#C8102E]/25 bg-[#120509] px-5">
               <span className="font-serif italic text-rose-100">For My Miann ♡</span>
               <button
                 type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-xl border border-white/10 bg-black/40 p-2 text-stone-300 hover:text-white"
+                onTouchEnd={handleCloseMobileMenu}
+                onClick={handleCloseMobileMenu}
+                className="relative z-40 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-black/40 p-2 text-stone-300 hover:text-white active:scale-95 cursor-pointer pointer-events-auto touch-manipulation select-none"
                 aria-label="Close menu"
               >
-                <X className="h-5 w-5" />
+                <X className="h-5 w-5 pointer-events-none" />
               </button>
             </div>
 
-            <div className="space-y-6 px-4 py-5">
+            <div
+              className="flex-1 overflow-y-auto overscroll-contain space-y-6 px-4 py-5"
+              style={{ WebkitOverflowScrolling: 'touch' }}
+            >
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => { onOpenQuiz(); setMobileMenuOpen(false); }} className="rounded-xl border border-[#FF3155]/40 bg-[#21080E] p-3 text-sm text-rose-100">
-                  <Laugh className="mr-2 inline h-4 w-4 text-[#FF3155]" />Love Quiz
+                <button
+                  type="button"
+                  onClick={() => handleMobileAction(onOpenQuiz)}
+                  className="rounded-xl border border-[#FF3155]/40 bg-[#21080E] p-3 text-sm text-rose-100 cursor-pointer touch-manipulation active:scale-95 transition-transform"
+                >
+                  <Laugh className="mr-2 inline h-4 w-4 text-[#FF3155] pointer-events-none" />Love Quiz
                 </button>
-                <button onClick={() => { onOpenSmileCatcher(); setMobileMenuOpen(false); }} className="rounded-xl border border-[#D4AF37]/40 bg-[#21080E] p-3 text-sm text-amber-100">
-                  <Smile className="mr-2 inline h-4 w-4 text-[#D4AF37]" />Smile Sensor
+                <button
+                  type="button"
+                  onClick={() => handleMobileAction(onOpenSmileCatcher)}
+                  className="rounded-xl border border-[#D4AF37]/40 bg-[#21080E] p-3 text-sm text-amber-100 cursor-pointer touch-manipulation active:scale-95 transition-transform"
+                >
+                  <Smile className="mr-2 inline h-4 w-4 text-[#D4AF37] pointer-events-none" />Smile Sensor
                 </button>
               </div>
 
@@ -262,11 +339,12 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                     {category.items.map((item) => (
                       <button
                         key={item.page}
-                        onClick={() => { onNavigate(item.page); setMobileMenuOpen(false); }}
-                        className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm ${currentPage === item.page ? 'border-l-2 border-[#FF3155] bg-[#C8102E]/20 text-rose-200' : 'text-stone-300 hover:bg-white/5 hover:text-white'}`}
+                        type="button"
+                        onClick={() => handleMobileNavigate(item.page)}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm cursor-pointer touch-manipulation ${currentPage === item.page ? 'border-l-2 border-[#FF3155] bg-[#C8102E]/20 text-rose-200' : 'text-stone-300 hover:bg-white/5 hover:text-white'}`}
                       >
                         <span>{item.label}</span>
-                        {currentPage === item.page && <Heart className="h-3.5 w-3.5 fill-[#FF3155] text-[#FF3155]" />}
+                        {currentPage === item.page && <Heart className="h-3.5 w-3.5 fill-[#FF3155] text-[#FF3155] pointer-events-none" />}
                       </button>
                     ))}
                   </div>
